@@ -6,11 +6,16 @@ status: current
 
 # Time
 
-The blocking time module of an application's catalogue, answering io-time's `Time` group (`TimeNow` and `TimeSleep`) on std. A coroutine has no clock: it asks for the time and for sleeps, and `TimeHostStd` answers them, its sleeps interruptible from another thread through a shared flag. A time host of another runtime builds on it.
+The blocking time module of an application's catalogue, answering io-time's `Time` group (`TimeNow`, `TimeWall` and `TimeSleep`) on std. A coroutine has no clock: it asks for the time and for sleeps, and `TimeHostStd` answers them, its sleeps interruptible from another thread through a shared flag. A time host of another runtime builds on it.
 
 ### Requirement: A clock and sleeps for coroutines
 
-`TimeHostStd` SHALL answer `TimeNow` with the time since it was created, on a monotonic clock, and `TimeSleep` by sleeping the asked duration, any duration taken. Built with `interruptible(flag, poll)`, a sleep SHALL look at the flag before it starts and every `poll`, 1 ms at least, SHALL answer `TimeInterrupted` once it is raised, and SHALL sleep to a deadline on the monotonic clock, so the steps' oversleep does not add up, counting its steps down only when the deadline is past what the clock holds.
+`TimeHostStd` SHALL answer `TimeNow` with the time since it was created, on a monotonic clock, `TimeWall` with `SystemTime::now()` since `UNIX_EPOCH`, read at each request and `Duration::ZERO` when the system clock reads before the epoch, and `TimeSleep` by sleeping the asked duration, any duration taken. Built with `interruptible(flag, poll)`, a sleep SHALL look at the flag before it starts and every `poll`, 1 ms at least, SHALL answer `TimeInterrupted` once it is raised, and SHALL sleep to a deadline on the monotonic clock, so the steps' oversleep does not add up, counting its steps down only when the deadline is past what the clock holds.
+
+#### Scenario: The wall clock around a sleep
+- GIVEN a coroutine reading the wall clock, sleeping 10 ms, then reading it again
+- WHEN the module answers it
+- THEN both reads are past 2026-01-01, and the second is 10 ms past the first at least
 
 #### Scenario: A watch winding down
 - GIVEN a coroutine sleeping `Duration::MAX` on an interruptible host

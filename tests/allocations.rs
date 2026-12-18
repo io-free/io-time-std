@@ -12,8 +12,8 @@ use std::{
     time::Duration,
 };
 
-use io_free::{app, io::Io, run::Run};
-use io_time::{TimeAsk, TimeInterrupted, TimeIo};
+use io_free::{app, io::Io, run::Run, vocab::Yields};
+use io_time::{TimeAsk, TimeInterrupted, TimeIo, TimeWall};
 use io_time_std::TimeHostStd;
 
 app! {
@@ -58,9 +58,10 @@ fn count<T>(f: impl FnOnce() -> T) -> (T, (usize, usize)) {
     (out, (ALLOCS.get() - allocs, REALLOCS.get() - reallocs))
 }
 
-/// Reads the clock, sleeps, reads it again.
-async fn nap<V: TimeIo>(io: Io<V>) -> Result<Duration, TimeInterrupted> {
+/// Reads the clock and the wall clock, sleeps, reads the clock again.
+async fn nap<V: TimeIo + Yields<TimeWall>>(io: Io<V>) -> Result<Duration, TimeInterrupted> {
     let before = io.now().await;
+    assert!(io.wall().await > Duration::ZERO);
     io.sleep(Duration::from_millis(2)).await?;
     Ok(io.now().await - before)
 }

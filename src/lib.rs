@@ -4,9 +4,10 @@
 //!
 //! The blocking std host of the [io-time] requests: [`TimeHostStd`], the
 //! time module of an [io-free] application's catalogue, answering the
-//! clock ([`TimeNow`]) with a monotonic `Instant` and the sleep
-//! ([`TimeSleep`]) with `thread::sleep`, a sleep another thread may
-//! interrupt through a shared flag.
+//! clock ([`TimeNow`]) with a monotonic `Instant`, the wall clock
+//! ([`TimeWall`]) with `SystemTime`, and the sleep ([`TimeSleep`]) with
+//! `thread::sleep`, a sleep another thread may interrupt through a shared
+//! flag.
 //!
 //! The crate root is the module an application names in its catalogue: it
 //! exports [`Module`] and [`Slot`], so a line reads
@@ -24,6 +25,10 @@
 //! [`TimeHostStd::now`] answers the time since the host was created. Only
 //! differences between two answers of one host mean something, as io-time
 //! says.
+//!
+//! [`TimeHostStd::wall`] answers the system's wall clock since the Unix
+//! epoch, read at each request, [`Duration::ZERO`] when the system clock
+//! reads before the epoch.
 //!
 //! ## Interruptible sleeps
 //!
@@ -48,7 +53,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use io_free::{
@@ -57,7 +62,7 @@ use io_free::{
     pump::Answer,
     vocab::Yields,
 };
-use io_time::{Time, TimeInterrupted, TimeIo, TimeNow, TimeSleep, TimeSlot, TimeYield};
+use io_time::{Time, TimeInterrupted, TimeIo, TimeNow, TimeSleep, TimeSlot, TimeWall, TimeYield};
 use log::trace;
 
 /// The shortest step between two looks at the interruption flag.
@@ -91,6 +96,14 @@ impl TimeHostStd {
     /// The time since this host was created, on a monotonic clock.
     pub fn now(&self) -> Duration {
         self.origin.elapsed()
+    }
+
+    /// The system's wall clock: the time since the Unix epoch,
+    /// [`Duration::ZERO`] when the clock reads before it.
+    pub fn wall(&self) -> Duration {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or(Duration::ZERO)
     }
 
     /// Sleeps `duration`, unless the interruption flag is raised.
@@ -149,12 +162,13 @@ impl app::Module<'_> for TimeHostStd {
     }
 }
 
-/// Serves io-time's [`Time`] group with [`TimeHostStd::now`] and
-/// [`TimeHostStd::sleep`].
-impl<V: TimeIo> Serve<Time, V> for TimeHostStd {
+/// Serves io-time's [`Time`] group with [`TimeHostStd::now`],
+/// [`TimeHostStd::wall`] and [`TimeHostStd::sleep`].
+impl<V: TimeIo + Yields<TimeWall>> Serve<Time, V> for TimeHostStd {
     fn serve<B: HostBuffers>(&mut self, ask: TimeYield, answer: Answer<'_, V, B>) {
         match ask {
             TimeYield::Now(()) => answer.reply(<V as Yields<TimeNow>>::reply(self.now())),
+            TimeYield::Wall(()) => answer.reply(<V as Yields<TimeWall>>::reply(self.wall())),
             TimeYield::Sleep(duration) => {
                 answer.reply(<V as Yields<TimeSleep>>::reply(self.sleep(duration)));
             }

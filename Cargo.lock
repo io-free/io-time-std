@@ -10,7 +10,6 @@ source = "git+https://github.com/pimalaya/io-free?branch=master#0492a3abdaec6061
 [[package]]
 name = "io-time"
 version = "0.1.0"
-source = "git+https://github.com/pimalaya/io-time?branch=master#6ea67693da02f02e8419856c048b50b73dde1d89"
 dependencies = [
  "io-free",
 ]

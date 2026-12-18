@@ -13,3 +13,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   Paths `io_free_hosts::time::std` become `io_time_std`: the crate root exports `Module<'a>` and `Slot` (`io_time::TimeSlot`), so a catalogue reads `time: io_time_std;`. The crate has no cargo feature.
 
+- Added the wall clock: `TimeHostStd::wall` answers io-time's `TimeWall` with `SystemTime` since the Unix epoch, `Duration::ZERO` when the system clock reads before it.
+

@@ -1,8 +1,9 @@
 //! # Time
 //!
-//! `TimeHostStd`: a monotonic clock from the host's creation, sleeps run to
-//! their end or interrupted by a flag raised from another thread, and a
-//! coroutine answered by the module on a catalogue.
+//! `TimeHostStd`: a monotonic clock from the host's creation, the system's
+//! wall clock, sleeps run to their end or interrupted by a flag raised
+//! from another thread, and a coroutine answered by the module on a
+//! catalogue.
 
 use std::{
     sync::{
@@ -10,7 +11,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use io_free::{app, io::Io, run::Run};
@@ -30,6 +31,19 @@ fn the_clock_starts_with_the_host_and_never_goes_back() {
     host.sleep(Duration::from_millis(20)).unwrap();
     let second = host.now();
     assert!(second >= first + Duration::from_millis(20));
+}
+
+/// The wall clock reads the system's, past 2026-01-01, and moves on with
+/// it.
+#[test]
+fn the_wall_clock_reads_the_system_clock() {
+    let host = TimeHostStd::new();
+    let first = host.wall();
+    assert!(first > Duration::from_secs(1_767_225_600), "{first:?}");
+
+    let system = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let second = host.wall();
+    assert!(second >= system, "{second:?} before {system:?}");
 }
 
 #[test]
@@ -106,6 +120,24 @@ fn a_coroutine_is_answered_by_the_module() {
     });
 
     assert!(output.unwrap() >= Duration::from_millis(10));
+}
+
+/// The module answers the wall clock when the coroutine asks it: two reads
+/// around a sleep are as far apart as the sleep at least.
+#[test]
+fn a_coroutine_reads_the_wall_clock_through_the_module() {
+    let mut app = App::new(&());
+
+    let (before, after) = app
+        .run(|io| async move {
+            let before = io.wall().await;
+            io.sleep(Duration::from_millis(10)).await?;
+            Ok::<_, TimeInterrupted>((before, io.wall().await))
+        })
+        .unwrap();
+
+    assert!(before > Duration::from_secs(1_767_225_600), "{before:?}");
+    assert!(after >= before + Duration::from_millis(10), "{after:?}");
 }
 
 /// An application replaces the module its `App` built to interrupt its

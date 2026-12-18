@@ -2,7 +2,7 @@
 
 Blocking std host of the io-time requests
 
-The time module of an [io-free](https://github.com/pimalaya/io-free) application's catalogue, answering the [io-time](https://github.com/pimalaya/io-time) requests on std: the clock with a monotonic `Instant`, the sleep with `thread::sleep`. An application names it in its `app!` and runs every protocol's coroutines on the `App` it gets; a host of another runtime builds on it.
+The time module of an [io-free](https://github.com/pimalaya/io-free) application's catalogue, answering the [io-time](https://github.com/pimalaya/io-time) requests on std: the clock with a monotonic `Instant`, the wall clock with `SystemTime`, the sleep with `thread::sleep`. An application names it in its `app!` and runs every protocol's coroutines on the `App` it gets; a host of another runtime builds on it.
 
 ```rust
 use std::time::Duration;
@@ -42,6 +42,7 @@ fn main() {
 ## Features
 
 - **Monotonic clock**: `TimeNow` answers the time since the host was created.
+- **Wall clock**: `TimeWall` answers `SystemTime` since the Unix epoch, read at each request, zero for a clock before the epoch.
 - **Any sleep**: `TimeSleep` sleeps the duration asked, `Duration::MAX` included.
 - **Interruptible sleeps**: a host built with a shared flag stops its sleeps at `TimeInterrupted` once another thread raises it, sleeping to a deadline so its steps' oversleep never adds up.
 - **Swappable**: the module fills the time slot of your `app!`, so your own module or a test's takes its place in a line.
