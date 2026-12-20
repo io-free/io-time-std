@@ -23,14 +23,27 @@ app! {
 }
 
 #[test]
-fn the_clock_starts_with_the_host_and_never_goes_back() {
+fn the_clock_never_goes_back() {
     let host = TimeHostStd::new();
     let first = host.now();
-    assert!(first < Duration::from_secs(1));
 
     host.sleep(Duration::from_millis(20)).unwrap();
     let second = host.now();
     assert!(second >= first + Duration::from_millis(20));
+}
+
+#[test]
+fn two_hosts_share_one_clock() {
+    let first = TimeHostStd::new();
+    thread::sleep(Duration::from_millis(20));
+    let second = TimeHostStd::default();
+
+    let before = io_time_std::now();
+    let a = first.now();
+    let b = second.now();
+
+    assert!(a >= before && b >= before, "{before:?} {a:?} {b:?}");
+    assert!(a.abs_diff(b) < Duration::from_millis(5), "{a:?} {b:?}");
 }
 
 /// The wall clock reads the system's, past 2026-01-01, and moves on with

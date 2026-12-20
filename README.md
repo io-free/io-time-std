@@ -41,7 +41,7 @@ fn main() {
 
 ## Features
 
-- **Monotonic clock**: `TimeNow` answers the time since the host was created.
+- **Monotonic clock**: `TimeNow` answers the time since the process's clock origin, one `Instant` shared by every host of the process, also read by `io_time_std::now()`.
 - **Wall clock**: `TimeWall` answers `SystemTime` since the Unix epoch, read at each request, zero for a clock before the epoch.
 - **Any sleep**: `TimeSleep` sleeps the duration asked, `Duration::MAX` included.
 - **Interruptible sleeps**: a host built with a shared flag stops its sleeps at `TimeInterrupted` once another thread raises it, sleeping to a deadline so its steps' oversleep never adds up.

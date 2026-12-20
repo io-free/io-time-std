@@ -10,12 +10,17 @@ The blocking time module of an application's catalogue, answering io-time's `Tim
 
 ### Requirement: A clock and sleeps for coroutines
 
-`TimeHostStd` SHALL answer `TimeNow` with the time since it was created, on a monotonic clock, `TimeWall` with `SystemTime::now()` since `UNIX_EPOCH`, read at each request and `Duration::ZERO` when the system clock reads before the epoch, and `TimeSleep` by sleeping the asked duration, any duration taken. Built with `interruptible(flag, poll)`, a sleep SHALL look at the flag before it starts and every `poll`, 1 ms at least, SHALL answer `TimeInterrupted` once it is raised, and SHALL sleep to a deadline on the monotonic clock, so the steps' oversleep does not add up, counting its steps down only when the deadline is past what the clock holds.
+`TimeHostStd` SHALL answer `TimeNow` with the time since the process's clock origin, on a monotonic clock, the origin being one `Instant` shared by every host of the process and fixed by the first host created or the first call of the public function `now()`, which returns the same reading (so another host, io-net-std's deadline for a wait, agrees with it exactly), `TimeWall` with `SystemTime::now()` since `UNIX_EPOCH`, read at each request and `Duration::ZERO` when the system clock reads before the epoch, and `TimeSleep` by sleeping the asked duration, any duration taken. Built with `interruptible(flag, poll)`, a sleep SHALL look at the flag before it starts and every `poll`, 1 ms at least, SHALL answer `TimeInterrupted` once it is raised, and SHALL sleep to a deadline on the monotonic clock, so the steps' oversleep does not add up, counting its steps down only when the deadline is past what the clock holds.
 
 #### Scenario: The wall clock around a sleep
 - GIVEN a coroutine reading the wall clock, sleeping 10 ms, then reading it again
 - WHEN the module answers it
 - THEN both reads are past 2026-01-01, and the second is 10 ms past the first at least
+
+#### Scenario: Two hosts, one clock
+- GIVEN two hosts created 20 ms apart, and a reading of `io_time_std::now()`
+- WHEN each host answers `TimeNow` right after
+- THEN the readings are within a few milliseconds of each other and none is before the reading of the function
 
 #### Scenario: A watch winding down
 - GIVEN a coroutine sleeping `Duration::MAX` on an interruptible host
@@ -29,7 +34,7 @@ The blocking time module of an application's catalogue, answering io-time's `Tim
 
 ### Requirement: A catalogue module
 
-The crate root SHALL export `Module<'a>`, naming `TimeHostStd`, and `Slot`, naming io-time's `TimeSlot`, so a catalogue reads `time: io_time_std;`. The module SHALL be built from nothing, its clock starting then and its sleeps not interruptible, and SHALL serve io-time's `Time` group; an application wanting them interruptible replaces its `App`'s module with one built by `interruptible`. The crate SHALL have no cargo feature.
+The crate root SHALL export `Module<'a>`, naming `TimeHostStd`, and `Slot`, naming io-time's `TimeSlot`, so a catalogue reads `time: io_time_std;`. The module SHALL be built from nothing, on the process's clock and its sleeps not interruptible, and SHALL serve io-time's `Time` group; an application wanting them interruptible replaces its `App`'s module with one built by `interruptible`. The crate SHALL have no cargo feature.
 
 #### Scenario: A catalogue made interruptible
 - GIVEN an `App` whose time module the application replaced with an interruptible one, its flag raised

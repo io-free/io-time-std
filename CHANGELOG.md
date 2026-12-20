@@ -15,3 +15,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added the wall clock: `TimeHostStd::wall` answers io-time's `TimeWall` with `SystemTime` since the Unix epoch, `Duration::ZERO` when the system clock reads before it.
 
+- Added `io_time_std::now()` and made the clock one `Instant` per process instead of one per host: every `TimeHostStd` of a process, and any host reading `now()` (io-net-std's deadline for a wait), agrees on the clock. `TimeNow` answers the time since the process's clock origin, fixed by the first host created or the first call.
+

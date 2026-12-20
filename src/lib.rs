@@ -22,9 +22,12 @@
 //!
 //! ## The clock
 //!
-//! [`TimeHostStd::now`] answers the time since the host was created. Only
-//! differences between two answers of one host mean something, as io-time
-//! says.
+//! [`TimeHostStd::now`] answers [`now`]: the time since the process's clock
+//! origin, one `Instant` shared by every host of the process, fixed when the
+//! first host is created or the clock is first read. Only differences
+//! between two answers mean something, as io-time says; a host of another
+//! crate reading [`now`] (io-net-std, for the deadline of a wait) agrees with
+//! this one to the nanosecond.
 //!
 //! [`TimeHostStd::wall`] answers the system's wall clock since the Unix
 //! epoch, read at each request, [`Duration::ZERO`] when the system clock
@@ -49,7 +52,7 @@
 
 use std::{
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -68,34 +71,44 @@ use log::trace;
 /// The shortest step between two looks at the interruption flag.
 const TIME_MIN_POLL: Duration = Duration::from_millis(1);
 
+static TIME_ORIGIN: OnceLock<Instant> = OnceLock::new();
+
+/// The time since the process's clock origin, on a monotonic clock.
+///
+/// The origin is one `Instant` for the whole process, fixed by the first
+/// call or the first host created. Every host reading it, this crate's and
+/// the net host's (a wait's deadline is on this clock), agrees.
+pub fn now() -> Duration {
+    TIME_ORIGIN.get_or_init(Instant::now).elapsed()
+}
+
 /// The clock and the sleeps of an application's coroutines.
 #[derive(Clone, Debug)]
 pub struct TimeHostStd {
-    origin: Instant,
     interrupt: Option<(Arc<AtomicBool>, Duration)>,
 }
 
 impl TimeHostStd {
-    /// Creates a host whose clock starts now.
+    /// Creates a host on the process's clock, fixing its origin if this is
+    /// the first.
     pub fn new() -> Self {
-        Self {
-            origin: Instant::now(),
-            interrupt: None,
-        }
+        now();
+        Self { interrupt: None }
     }
 
     /// Creates a host whose sleeps stop at [`TimeInterrupted`] once `flag`
     /// is raised, looked at every `poll` (1 ms at least).
     pub fn interruptible(flag: Arc<AtomicBool>, poll: Duration) -> Self {
+        now();
+
         Self {
-            origin: Instant::now(),
             interrupt: Some((flag, poll.max(TIME_MIN_POLL))),
         }
     }
 
-    /// The time since this host was created, on a monotonic clock.
+    /// The time since the process's clock origin, as [`now`].
     pub fn now(&self) -> Duration {
-        self.origin.elapsed()
+        now()
     }
 
     /// The system's wall clock: the time since the Unix epoch,
