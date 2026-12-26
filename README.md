@@ -2,7 +2,7 @@
 
 Blocking std host of the io-time requests
 
-The time module of an [io-free](https://github.com/pimalaya/io-free) application's catalogue, answering the [io-time](https://github.com/pimalaya/io-time) requests on std: the clock with a monotonic `Instant`, the wall clock with `SystemTime`, the sleep with `thread::sleep`. An application names it in its `app!` and runs every protocol's coroutines on the `App` it gets; a host of another runtime builds on it.
+The time module of an [io-free](https://github.com/io-free/io-free) application's catalogue, answering the [io-time](https://github.com/io-free/io-time) requests on std: the clock with a monotonic `Instant`, the wall clock with `SystemTime`, the sleep with `thread::sleep`. An application names it in its `app!` and runs every protocol's coroutines on the `App` it gets; a host of another runtime builds on it.
 
 ```rust
 use std::time::Duration;
